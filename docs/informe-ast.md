@@ -26,7 +26,7 @@ se obtuvieron ejecutando el motor de transacciones de `src/almacen.rkt`.
 |-------|-------|-------------|
 | `espacio` | espacios en blanco | se descarta (`skip`) |
 | `comentario-linea` | `//` hasta el fin de renglón | se descarta |
-| `comentario-bloque` | `#\|` ... `\|#` | se descarta; no admite el carácter `\|` adentro |
+| `comentario-bloque` | `#|` ... `|#` | se descarta; no admite el carácter `|` adentro |
 | `identificador` | letra seguida de letras, dígitos, `-`, `_` o `?` | símbolo |
 | `numero` | `42` o `-7` | entero; el guion forma parte del token |
 | `flotante` | `3.14` o `-3.14` | flotante; el guion forma parte del token |
@@ -132,7 +132,7 @@ descriptivos.
 - **Un solo constructor para todas las primitivas.** `prim-exp` lleva un
   constructor de `<primitiva>` sin campos y la lista de argumentos. La
   aridad de cada primitiva no se verifica al parsear sino en el chequeador
-  (`aridad-tipos`, en `src/tipos.rkt`) y, en ejecución, en `apply-primitive`.
+  y, en ejecución, en `apply-primitive`.
 - **El nombre de un registro también es un tipo** (`registro-tipo`), de
   modo que un campo puede tener como tipo otro registro.
 - **Listas que admiten cero elementos.** El enunciado pide una o más
@@ -279,108 +279,9 @@ graph TD
 
 ---
 
-### 2.2 Variables
+### 2.2 let
 
-#### Ejemplo 7 — un identificador solo
-
-**Expresión concreta:**
-
-```scheme
-x
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n0["un-programa"]
-  n1["var-exp<br/>x"]
-  n0 -->|"cuerpo"| n1
-```
-
-**Explicación:** Un identificador es un `var-exp` con el símbolo como único campo. El parser no verifica que esté ligado: eso lo hace `apply-env` al evaluar (y el ambiente de tipos al chequear).
-
----
-#### Ejemplo 8 — identificador con guion, subrayado y signo de pregunta
-
-**Expresión concreta:**
-
-```scheme
-saldo-total_2?
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n0["un-programa"]
-  n1["var-exp<br/>saldo-total_2?"]
-  n0 -->|"cuerpo"| n1
-```
-
-**Explicación:** El token `identificador` admite letras, dígitos, `-`, `_` y `?` después de la primera letra, así que `saldo-total_2?` es un solo `var-exp` y no una resta.
-
----
-#### Ejemplo 9 — dos variables como argumentos
-
-**Expresión concreta:**
-
-```scheme
-+(x, y)
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n0["un-programa"]
-  n1["prim-exp"]
-  n2["suma-prim"]
-  n1 -->|"primitiva"| n2
-  n3["var-exp<br/>x"]
-  n1 -->|"argumento"| n3
-  n4["var-exp<br/>y"]
-  n1 -->|"argumento"| n4
-  n0 -->|"cuerpo"| n1
-```
-
-**Explicación:** Cada variable es una hoja `var-exp`; la búsqueda en el ambiente ocurre en `value-of`, no en el árbol.
-
----
-
-### 2.3 Comentarios
-
-#### Ejemplo 10 — comentario de línea y de bloque
-
-**Expresión concreta:**
-
-```scheme
-// suma dos numeros
-#| comentario de bloque |# +(1, 2)
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n0["un-programa"]
-  n1["prim-exp"]
-  n2["suma-prim"]
-  n1 -->|"primitiva"| n2
-  n3["lit-exp<br/>1"]
-  n1 -->|"argumento"| n3
-  n4["lit-exp<br/>2"]
-  n1 -->|"argumento"| n4
-  n0 -->|"cuerpo"| n1
-```
-
-**Explicación:** Los dos comentarios los descarta el scanner (`skip`), así que el árbol es idéntico al de `+(1, 2)`: los comentarios no dejan nodos.
-
----
-
-### 2.4 let
-
-#### Ejemplo 11 — una ligadura
+#### Ejemplo 7 — una ligadura
 
 **Expresión concreta:**
 
@@ -404,7 +305,7 @@ graph TD
 **Explicación:** `let-exp` tiene tres campos: la lista de identificadores (`x`), la lista de expresiones ligadas (un `lit-exp`) y el cuerpo (un `var-exp`). En el diagrama cada expresión ligada cuelga con el nombre de su identificador.
 
 ---
-#### Ejemplo 12 — dos ligaduras
+#### Ejemplo 8 — dos ligaduras
 
 **Expresión concreta:**
 
@@ -436,7 +337,7 @@ graph TD
 **Explicación:** Las dos ligaduras son hijos del mismo `let-exp`. El cuerpo es un `prim-exp` cuya primitiva es `suma-prim` y cuyos argumentos son dos `var-exp`.
 
 ---
-#### Ejemplo 13 — ligaduras en paralelo
+#### Ejemplo 9 — ligaduras en paralelo
 
 **Expresión concreta:**
 
@@ -467,9 +368,9 @@ graph TD
 
 ---
 
-### 2.5 ref, deref y set
+### 2.3 ref, deref y set
 
-#### Ejemplo 14 — crear una celda
+#### Ejemplo 10 — crear una celda
 
 **Expresión concreta:**
 
@@ -491,7 +392,7 @@ graph TD
 **Explicación:** `ref-exp` tiene un único hijo, la expresión cuyo valor se guarda en la celda nueva.
 
 ---
-#### Ejemplo 15 — leer una celda
+#### Ejemplo 11 — leer una celda
 
 **Expresión concreta:**
 
@@ -519,7 +420,7 @@ graph TD
 **Explicación:** El `let-exp` liga `c` a un `ref-exp`; el cuerpo es un `deref-exp` sobre un `var-exp c`.
 
 ---
-#### Ejemplo 16 — escribir una celda
+#### Ejemplo 12 — escribir una celda
 
 **Expresión concreta:**
 
@@ -558,9 +459,9 @@ graph TD
 
 ---
 
-### 2.6 begin
+### 2.4 begin, if y while
 
-#### Ejemplo 17 — secuencia de tres expresiones
+#### Ejemplo 13 — secuencia
 
 **Expresión concreta:**
 
@@ -586,68 +487,7 @@ graph TD
 **Explicación:** `begin-exp` separa su primera expresión del resto, que es una lista: en el árbol la primera cuelga como `primera` y las otras dos como `sigue`. El valor del bloque es el de la última.
 
 ---
-#### Ejemplo 18 — secuencia de una sola expresión
-
-**Expresión concreta:**
-
-```scheme
-begin 5 end
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n0["un-programa"]
-  n1["begin-exp"]
-  n2["lit-exp<br/>5"]
-  n1 -->|"primera"| n2
-  n0 -->|"cuerpo"| n1
-```
-
-**Explicación:** El mínimo que admite la gramática: la lista `resto` queda vacía y el nodo solo tiene el hijo `primera`. El bloque vale 5.
-
----
-#### Ejemplo 19 — escribir y leer en secuencia
-
-**Expresión concreta:**
-
-```scheme
-let c = ref(0) in begin set c := 1; deref(c) end end
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n0["un-programa"]
-  n1["let-exp<br/>c"]
-  n2["ref-exp"]
-  n3["lit-exp<br/>0"]
-  n2 -->|"valor"| n3
-  n1 -->|"c"| n2
-  n4["begin-exp"]
-  n5["set-exp"]
-  n6["var-exp<br/>c"]
-  n5 -->|"referencia"| n6
-  n7["lit-exp<br/>1"]
-  n5 -->|"valor"| n7
-  n4 -->|"primera"| n5
-  n8["deref-exp"]
-  n9["var-exp<br/>c"]
-  n8 -->|"referencia"| n9
-  n4 -->|"sigue"| n8
-  n1 -->|"cuerpo"| n4
-  n0 -->|"cuerpo"| n1
-```
-
-**Explicación:** La primera expresión del `begin-exp` es el `set-exp` (se evalúa por su efecto) y la que sigue es el `deref-exp`, cuyo valor, 1, es el del bloque.
-
----
-
-### 2.7 if
-
-#### Ejemplo 20 — condicional con elif
+#### Ejemplo 14 — condicional con elif
 
 **Expresión concreta:**
 
@@ -677,68 +517,7 @@ graph TD
 **Explicación:** `if-exp` tiene cinco campos: la prueba, la rama `then`, la lista de pruebas `elif`, la lista de ramas `elif` (dos listas paralelas, del mismo largo) y la rama `else`. Aquí hay un solo `elif`.
 
 ---
-#### Ejemplo 21 — condicional sin elif
-
-**Expresión concreta:**
-
-```scheme
-if true then 1 else 2 end
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n0["un-programa"]
-  n1["if-exp"]
-  n2["true-exp"]
-  n1 -->|"prueba"| n2
-  n3["lit-exp<br/>1"]
-  n1 -->|"then"| n3
-  n4["lit-exp<br/>2"]
-  n1 -->|"else"| n4
-  n0 -->|"cuerpo"| n1
-```
-
-**Explicación:** Con cero ramas `elif`, las dos listas paralelas quedan vacías y el nodo solo tiene prueba, `then` y `else`. La rama `else` es obligatoria.
-
----
-#### Ejemplo 22 — prueba relacional y ramas de cadena
-
-**Expresión concreta:**
-
-```scheme
-if <(1, 2) then "si" else "no" end
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n0["un-programa"]
-  n1["if-exp"]
-  n2["prim-exp"]
-  n3["menor-prim"]
-  n2 -->|"primitiva"| n3
-  n4["lit-exp<br/>1"]
-  n2 -->|"argumento"| n4
-  n5["lit-exp<br/>2"]
-  n2 -->|"argumento"| n5
-  n1 -->|"prueba"| n2
-  n6["cadena-exp<br/>#quot;si#quot;"]
-  n1 -->|"then"| n6
-  n7["cadena-exp<br/>#quot;no#quot;"]
-  n1 -->|"else"| n7
-  n0 -->|"cuerpo"| n1
-```
-
-**Explicación:** La prueba es un `prim-exp` relacional que debe evaluar a booleano; las dos ramas tienen el mismo tipo (`string`), que es el del condicional.
-
----
-
-### 2.8 while
-
-#### Ejemplo 23 — ciclo con contador
+#### Ejemplo 15 — ciclo
 
 **Expresión concreta:**
 
@@ -788,68 +567,10 @@ graph TD
 **Explicación:** `while-exp` tiene la condición (un `prim-exp` con `menor-prim`) y el cuerpo (un `set-exp`). El ciclo devuelve `unit`; lo que cambia es la celda ligada a `i`.
 
 ---
-#### Ejemplo 24 — ciclo mínimo
 
-**Expresión concreta:**
+### 2.5 Primitivas
 
-```scheme
-while false do unit end
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n0["un-programa"]
-  n1["while-exp"]
-  n2["false-exp"]
-  n1 -->|"condición"| n2
-  n3["unit-exp"]
-  n1 -->|"cuerpo"| n3
-  n0 -->|"cuerpo"| n1
-```
-
-**Explicación:** La condición es `false-exp`, así que el cuerpo no se evalúa nunca y el ciclo devuelve `unit`. Es la forma más pequeña que admite la gramática.
-
----
-#### Ejemplo 25 — ciclo con cuerpo de efecto
-
-**Expresión concreta:**
-
-```scheme
-while >(1, 2) do print("nunca") end
-```
-
-**AST:**
-
-```mermaid
-graph TD
-  n0["un-programa"]
-  n1["while-exp"]
-  n2["prim-exp"]
-  n3["mayor-prim"]
-  n2 -->|"primitiva"| n3
-  n4["lit-exp<br/>1"]
-  n2 -->|"argumento"| n4
-  n5["lit-exp<br/>2"]
-  n2 -->|"argumento"| n5
-  n1 -->|"condición"| n2
-  n6["prim-exp"]
-  n7["print-prim"]
-  n6 -->|"primitiva"| n7
-  n8["cadena-exp<br/>#quot;nunca#quot;"]
-  n6 -->|"argumento"| n8
-  n1 -->|"cuerpo"| n6
-  n0 -->|"cuerpo"| n1
-```
-
-**Explicación:** La condición `>(1, 2)` es falsa, de modo que el `print` del cuerpo no se ejecuta. El cuerpo es un `prim-exp` con `print-prim`: `print` es una primitiva más y no una forma sintáctica aparte.
-
----
-
-### 2.9 Primitivas
-
-#### Ejemplo 26 — aritmética
+#### Ejemplo 16 — aritmética
 
 **Expresión concreta:**
 
@@ -875,7 +596,7 @@ graph TD
 **Explicación:** Todas las primitivas usan el mismo constructor, `prim-exp`, con dos campos: un constructor de primitiva sin campos (`suma-prim`) y la lista de argumentos.
 
 ---
-#### Ejemplo 27 — booleanas y relacionales anidadas
+#### Ejemplo 17 — booleanas y relacionales anidadas
 
 **Expresión concreta:**
 
@@ -911,7 +632,7 @@ graph TD
 **Explicación:** `and-prim` recibe dos argumentos: un `prim-exp` relacional (`menor-prim`) y un `prim-exp` de `not-prim` sobre un `false-exp`. Cada primitiva nueva es un `prim-exp` más abajo en el árbol.
 
 ---
-#### Ejemplo 28 — cadenas y conversión
+#### Ejemplo 18 — cadenas y conversión
 
 **Expresión concreta:**
 
@@ -942,9 +663,9 @@ graph TD
 
 ---
 
-### 2.10 proc y apply
+### 2.6 proc y apply
 
-#### Ejemplo 29 — procedimiento con un parámetro tipado
+#### Ejemplo 19 — procedimiento con un parámetro tipado
 
 **Expresión concreta:**
 
@@ -974,7 +695,7 @@ graph TD
 **Explicación:** `proc-exp` tiene la lista de parámetros, la lista de sus tipos (cada tipo es un nodo, aquí `int-tipo`) y el cuerpo. El tipo del parámetro va en el árbol porque el chequeador lo necesita.
 
 ---
-#### Ejemplo 30 — aplicación directa
+#### Ejemplo 20 — aplicación directa
 
 **Expresión concreta:**
 
@@ -1008,7 +729,7 @@ graph TD
 **Explicación:** `apply-exp` tiene el operador (aquí un `proc-exp` completo) y la lista de argumentos (un `lit-exp`).
 
 ---
-#### Ejemplo 31 — procedimiento ligado y llamado
+#### Ejemplo 21 — procedimiento ligado y llamado
 
 **Expresión concreta:**
 
@@ -1051,9 +772,9 @@ graph TD
 
 ---
 
-### 2.11 letrec
+### 2.7 letrec
 
-#### Ejemplo 32 — una función
+#### Ejemplo 22 — una función
 
 **Expresión concreta:**
 
@@ -1085,7 +806,7 @@ graph TD
 **Explicación:** `letrec-exp` guarda, por cada función, su tipo de retorno, su nombre, sus parámetros con sus tipos y su cuerpo, y al final el cuerpo del `letrec`. En el diagrama cada dato de la función `f` cuelga con una etiqueta.
 
 ---
-#### Ejemplo 33 — factorial
+#### Ejemplo 23 — factorial
 
 **Expresión concreta:**
 
@@ -1145,7 +866,7 @@ graph TD
 **Explicación:** El cuerpo de `fact` contiene un `apply-exp` que llama a `var-exp fact`: en el árbol la recursión es solo un nombre; que ese nombre resuelva a la función misma lo logra el ambiente `amb-rec`, no la sintaxis.
 
 ---
-#### Ejemplo 34 — recursión mutua
+#### Ejemplo 24 — recursión mutua
 
 **Expresión concreta:**
 
@@ -1228,9 +949,9 @@ graph TD
 
 ---
 
-### 2.12 atomic y abort
+### 2.8 atomic y abort
 
-#### Ejemplo 35 — bloque sin aborto
+#### Ejemplo 25 — bloque sin aborto
 
 **Expresión concreta:**
 
@@ -1254,7 +975,7 @@ graph TD
 **Explicación:** `atomic-exp` tiene el cuerpo, el identificador del manejador (`m`, que se muestra en el nodo) y el manejador.
 
 ---
-#### Ejemplo 36 — aborto con mensaje
+#### Ejemplo 26 — aborto con mensaje
 
 **Expresión concreta:**
 
@@ -1280,7 +1001,7 @@ graph TD
 **Explicación:** El cuerpo es un `abort-exp` cuyo hijo es la expresión del mensaje (`cadena-exp`). El manejador es un `var-exp m`: dentro del manejador `m` está ligado al mensaje.
 
 ---
-#### Ejemplo 37 — celda modificada dentro del bloque
+#### Ejemplo 27 — celda modificada dentro del bloque
 
 **Expresión concreta:**
 
@@ -1320,7 +1041,7 @@ graph TD
 **Explicación:** El cuerpo del `atomic-exp` es un `begin-exp` con un `set-exp` y un `deref-exp`. En ejecución, el `deref` ve el 7 tentativo; el árbol solo muestra la estructura, no la transacción.
 
 ---
-#### Ejemplo 38 — bloques anidados
+#### Ejemplo 28 — bloques anidados
 
 **Expresión concreta:**
 
@@ -1349,13 +1070,13 @@ graph TD
   n0 -->|"cuerpo"| n1
 ```
 
-**Explicación:** Un `atomic-exp` dentro de otro. El manejador del interior es un `abort-exp`: como se evalúa después de revertir la hija y fuera de ella, ese aborto lo atrapa el `atomic-exp` exterior, cuyo manejador devuelve `m2`. La traza con almacén de este caso está en la sección 4.4.
+**Explicación:** Un `atomic-exp` dentro de otro. El manejador del interior es un `abort-exp`: como se evalúa después de revertir la hija y fuera de ella, ese aborto lo atrapa el `atomic-exp` exterior, cuyo manejador devuelve `m2`.
 
 ---
 
-### 2.13 Registros
+### 2.9 Registros
 
-#### Ejemplo 39 — declarar y construir
+#### Ejemplo 29 — declarar y construir
 
 **Expresión concreta:**
 
@@ -1385,7 +1106,7 @@ graph TD
 **Explicación:** `un-programa` tiene dos hijos: la lista de declaraciones (`registro-decl`, con el nombre `P`, sus campos y el tipo de cada uno) y la expresión (`new-exp`, con el nombre del registro, los campos dados y una expresión por campo).
 
 ---
-#### Ejemplo 40 — acceder a un campo
+#### Ejemplo 30 — acceder a un campo
 
 **Expresión concreta:**
 
@@ -1417,7 +1138,7 @@ graph TD
 **Explicación:** `field-exp` tiene la expresión que produce el registro (`var-exp p`) y el nombre del campo (`x`, que se muestra en el nodo). Se escribe `field(p, x)` y no con punto para evitar la recursión por la izquierda.
 
 ---
-#### Ejemplo 41 — campo con celda mutable
+#### Ejemplo 31 — campo con celda mutable
 
 **Expresión concreta:**
 
@@ -1458,9 +1179,9 @@ graph TD
 
 ---
 
-### 2.14 Tipos
+### 2.10 Tipos
 
-#### Ejemplo 42 — tipo ref en un parámetro
+#### Ejemplo 32 — tipo ref en un parámetro
 
 **Expresión concreta:**
 
@@ -1488,7 +1209,7 @@ graph TD
 **Explicación:** El tipo del parámetro es un `ref-tipo` cuyo hijo es `int-tipo`. Los tipos son un datatype aparte (`tipo`) y por eso son nodos del árbol igual que las expresiones.
 
 ---
-#### Ejemplo 43 — registro y procedimiento como tipos
+#### Ejemplo 33 — registro y procedimiento como tipos
 
 **Expresión concreta:**
 
@@ -1524,7 +1245,7 @@ graph TD
 **Explicación:** `B` declara un campo de tipo registro (`registro-tipo A`: el nombre de un registro también es un tipo) y uno de tipo procedimiento (`proc-tipo`, con la lista de tipos de los parámetros y el tipo de retorno).
 
 ---
-#### Ejemplo 44 — tipos en letrec
+#### Ejemplo 34 — tipos en letrec
 
 **Expresión concreta:**
 
@@ -1567,13 +1288,13 @@ graph TD
 
 ## 3. Traza de evaluación y cadena de ambientes
 
-El enunciado pide diagramas de cadenas de ambientes (sección 4, regla 11) y
-trazas de las transacciones anidadas (la de las transacciones está en las
-secciones 4.3 y 4.4). Aquí se traza un `let` anidado y una función de
-`letrec`, que son los dos casos en los que la forma del ambiente cambia.
-Notación: $\rho_0$ es `empty-env` (el ambiente con el que `interpretar` llama
-a `value-of`), `extend-env` es `amb-extendido` y `extend-env-rec` es
-`amb-rec`.
+El enunciado no incluye un ejercicio de traza de `value-of`, pero el informe
+las pide para los ambientes y para el anidamiento de transacciones (la de
+las transacciones está en la sección 4.3). Aquí se traza un `let` anidado y
+una función de `letrec`, que son los dos casos en los que la forma del
+ambiente cambia. Notación: $\rho_0$ es `empty-env` (el ambiente con el que
+`interpretar` llama a `value-of`), `extend-env` es `amb-extendido` y
+`extend-env-rec` es `amb-rec`.
 
 ### 3.1 `let` anidado
 
@@ -1623,7 +1344,7 @@ letrec int f (n: int) = n in apply f (1) end
 **Pasos de la traza:**
 
 1. $\text{value-of}(\texttt{letrec int f (n: int) = n in apply f (1) end},\, \rho_0)$.
-2. $\quad \rightarrow \rho_1 = \text{extend-env-rec}((f), ((n)), (\texttt{n}), \rho_0)$, un `amb-rec` que guarda los nombres, los parámetros y los **cuerpos** (expresiones, no clausuras) de las funciones; aquí el cuerpo de `f` es la expresión `n`.
+2. $\quad \rightarrow \rho_1 = \text{extend-env-rec}((f), ((n)), (n), \rho_0)$, un `amb-rec` que guarda los nombres, los parámetros y los **cuerpos** (no clausuras) de las funciones.
 3. $\quad \rightarrow \text{value-of}(\texttt{apply f (1)}, \rho_1)$.
 4. $\quad\quad \rightarrow \text{value-of}(f, \rho_1) = \text{apply-env}(\rho_1, f)$: encuentra `f` en el `amb-rec` y **arma la clausura en ese momento** con el propio $\rho_1$ como ambiente: $\text{proc-val}((n), n, \rho_1)$. Así la función se ve a sí misma y a las demás del grupo.
 5. $\quad\quad \rightarrow$ los argumentos, en $\rho_1$: $\text{value-of}(1, \rho_1) = 1$.
@@ -1651,11 +1372,8 @@ anterior de cada celda, que se anota en la primera escritura que el bloque
 hace sobre una celda que ya existía al entrar (`tx-anotar!`, llamada desde
 `setref!`). Revertir restaura el diario y recorta el almacén a ese tamaño
 (`revertir-transaccion!`), y por eso desaparecen las celdas creadas adentro.
-Si un bloque hijo termina bien, `confirmar-transaccion!` pasa al padre las
-anotaciones que el padre aún no tenía (`tx-fusionar`), de modo que un aborto
-posterior del padre también deshace lo que la hija confirmó.
 
-### 4.1 Variante simplificada del ejemplo 3 del anexo
+### 4.1 El programa del enunciado
 
 **Programa:**
 
@@ -1671,9 +1389,8 @@ let saldo = ref(100) in
 end
 ```
 
-Es el ejemplo 3 del anexo sin el `if` ni el `print` del manejador, para que
-los diagramas queden pequeños. Devuelve `100`: el bloque devuelve `-1` por el
-manejador, pero la celda volvió a su valor de entrada.
+Devuelve `100`: el bloque devuelve `-1` por el manejador, pero la celda
+volvió a su valor de entrada.
 
 **Antes de entrar al bloque:**
 
@@ -1836,52 +1553,6 @@ graph LR
   H -.->|"deshace"| a1
   P -.->|"deshace"| a0
 ```
-
-### 4.4 Un aborto dentro de un manejador lo atrapa el padre
-
-**Programa:**
-
-```text
-let a = ref(0) in
-  begin
-    atomic
-      begin
-        set a := 1;
-        atomic
-          begin set a := 2; abort("h") end
-        onfail (m) abort("m2")
-        end
-      end
-    onfail (m) print(m)
-    end;
-    deref(a)
-  end
-end
-```
-
-Imprime `m2` y devuelve `0`. El árbol del anidamiento está en el ejemplo 38.
-La pila se muestra con el tope primero; cada transacción es (tamaño al
-entrar, diario).
-
-| Paso | Almacén (celda 0) | Pila de transacciones |
-|------|-------------------|-----------------------|
-| `a = ref(0)` | 0 | vacía |
-| abre el bloque padre | 0 | (1, ∅) |
-| padre: `set a := 1` | 1 | (1, {0 → 0}) |
-| abre el bloque hijo | 1 | (1, ∅), (1, {0 → 0}) |
-| hija: `set a := 2` | 2 | (1, {0 → 1}), (1, {0 → 0}) |
-| hija: `abort("h")`, revierte | 1 | (1, {0 → 0}) |
-| manejador de la hija: `abort("m2")` | 1 | (1, {0 → 0}) |
-| el padre atrapa ese aborto y revierte | 0 | vacía |
-| manejador del padre: `print(m)` escribe `m2` | 0 | vacía |
-
-**Explicación:** el manejador de la hija se evalúa después de revertirla, así
-que la hija ya no está en la pila; el `abort("m2")` que contiene ocurre con el
-padre todavía abierto y por eso lo atrapa el padre. Al revertir el padre se
-restaura la celda 0 con su diario (`0 → 0`), incluida la escritura `set a := 1`
-que el padre había hecho antes de abrir la hija. El `deref(a)` final lee 0. Si
-el `abort("m2")` estuviera fuera de todo bloque `atomic`, el programa se
-detendría con un error.
 
 ---
 
