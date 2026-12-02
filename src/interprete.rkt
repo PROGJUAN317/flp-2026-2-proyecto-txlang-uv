@@ -1,13 +1,13 @@
 #lang eopl
 ;Autores: Samuel Garcia Parra 2459476, Juan Sebastian Navarrete Rada 2459562
 
-(require "sintaxis.rkt" "ambiente.rkt" "almacen.rkt" "valores.rkt")
+(require "sintaxis.rkt" "ambiente.rkt" "almacen.rkt" "valores.rkt" "registros.rkt")
+(require (only-in racket/base with-handlers raise))
 (provide (all-defined-out))
 
 ;; Los tokens cadena y caracter traen sus comillas.
 (define quitar-comillas
   (lambda (s) (substring s 1 (- (string-length s) 1))))
-
 
 ;; evaluar-lista : listaDeExpresion x ambiente -> listaDeValor
 (define evaluar-lista
@@ -49,9 +49,8 @@
         (else (eopl:error 'while "la condición debe ser booleana y llegó ~s"
                           (valor->texto p)))))))
 
-;; value-of : expresion x ambiente -> valor
-;; Por ahora solo literales; el resto lo agrega el grupo.
 ;; --- Persona 2: primitivas y procedimientos ---
+
 (define verificar-aridad
   (lambda (nombre n args)
     (if (= (length args) n)
@@ -188,6 +187,74 @@
       (else (eopl:error 'apply "se esperaba un procedimiento y llegó ~s"
                         (valor->texto f))))))
 
+;; --- Persona 1: transacciones ---
+
+;; Un aborto viaja como (aborto-txlang mensaje) dentro de un raise.
+(define tx-aborto?
+  (lambda (e) (and (pair? e) (eq? (car e) 'aborto-txlang))))
+
+(define tx-mensaje (lambda (e) (cadr e)))
+
+;; evaluar-abort : expresion x ambiente -> (no regresa)
+(define evaluar-abort
+  (lambda (e amb)
+    (let ((msg (valor->string (value-of e amb))))
+      (if (transaccion-activa?)
+          (raise (list 'aborto-txlang msg))
+          (eopl:error 'abort "abort fuera de un bloque atomic: ~s" msg)))))
+
+;; evaluar-atomic : abre, evalúa el cuerpo y confirma; si hay aborto,
+;; revierte y evalúa el manejador YA FUERA de esta transacción.
+(define evaluar-atomic
+  (lambda (cuerpo id manejador amb)
+    (begin
+      (abrir-transaccion!)
+      (let ((r (with-handlers ((tx-aborto? (lambda (e) e)))
+                 (let ((v (value-of cuerpo amb)))
+                   (begin
+                     (confirmar-transaccion!)
+                     v)))))
+        (if (valor? r)
+            r
+            (begin
+              (revertir-transaccion!)
+              (value-of manejador
+                        (extend-env (list id)
+                                    (list (str-val (tx-mensaje r)))
+                                    amb))))))))
+
+;; --- Registros ---
+
+;; reg-armar : listaDeSymbol x listaDeValor -> listaDe(campo . valor)
+(define reg-armar
+  (lambda (ids vals)
+    (if (null? ids)
+        '()
+        (cons (cons (car ids) (car vals))
+              (reg-armar (cdr ids) (cdr vals))))))
+
+;; evaluar-new : valida los campos, los evalúa y arma el registro
+(define evaluar-new
+  (lambda (nombre ids exps amb)
+    (begin
+      (reg-validar-campos nombre ids)
+      (registro-val nombre (reg-armar ids (evaluar-lista exps amb))))))
+
+;; evaluar-field : devuelve el campo; error claro si no existe
+(define evaluar-field
+  (lambda (e campo amb)
+    (let ((v (value-of e amb)))
+      (cases valor v
+        (registro-val (nombre campos)
+          (let ((p (reg-buscar campo campos)))
+            (if p
+                (cdr p)
+                (eopl:error 'field "el registro ~s no tiene el campo ~s"
+                            nombre campo))))
+        (else (eopl:error 'field "se esperaba un registro y llegó ~s"
+                          (valor->texto v)))))))
+
+;; value-of : expresion x ambiente -> valor
 (define value-of
   (lambda (exp amb)
     (cases expresion exp
@@ -199,7 +266,7 @@
       (false-exp () (bool-val #f))
       (unit-exp () (unit-val))
       (var-exp (id) (apply-env amb id))
- 
+
       ;; --- Persona 1: let, begin, if, while ---
       (let-exp (ids exps cuerpo)
         (let ((vals (evaluar-lista exps amb)))
@@ -210,7 +277,7 @@
         (evaluar-if c t conds exps e amb))
       (while-exp (c cuerpo)
         (evaluar-while c cuerpo amb))
- 
+
       ;; --- Persona 2: primitivas, proc, apply, letrec ---
       (prim-exp (prim rands)
         (apply-primitive prim (evaluar-lista rands amb)))
@@ -222,7 +289,7 @@
           (aplicar-proc f args)))
       (letrec-exp (rtipos nombres idss tiposs cuerpos cuerpo)
         (value-of cuerpo (extend-env-rec nombres idss cuerpos amb)))
- 
+
       ;; --- ref, deref, set ---
       (ref-exp (e)
         (ref-val (newref! (value-of e amb))))
@@ -233,6 +300,17 @@
                (v (value-of e2 amb)))
           (begin (setref! r v)
                  (unit-val))))
- 
-      ;; atomic, abort, new y field llegan en la segunda entrega.
+
+      ;; --- Persona 1: atomic y abort ---
+      (atomic-exp (cuerpo id manejador)
+        (evaluar-atomic cuerpo id manejador amb))
+      (abort-exp (e)
+        (evaluar-abort e amb))
+
+      ;; --- Registros ---
+      (new-exp (nombre ids exps)
+        (evaluar-new nombre ids exps amb))
+      (field-exp (e campo)
+        (evaluar-field e campo amb))
+      
       (else (eopl:error 'value-of "construcción aún no implementada")))))
